@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Unified.Data.Tables.Sqlite;
+using Unified.Data.Tables.Sqlite.TestHelper;
 
 namespace Unified.Data.Tables.Tests.Sqlite;
 
