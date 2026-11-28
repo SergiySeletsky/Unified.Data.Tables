@@ -11,6 +11,7 @@ using Unified.Data.Tables;
 using Unified.Data.Tables.Identity;
 using Unified.Data.Tables.InMemory;
 using Unified.Data.Tables.Sqlite;
+using Unified.Data.Tables.AotSmoke;
 
 // The AOT contract: a source-generated JSON context for every JSON-stored shape, and explicit
 // metadata registration for every reflected type in the graph.
@@ -26,7 +27,7 @@ TableEntityMetadata.Register<Proficiency>();
 TableEntityMetadata.Register<PaymentModel>();
 TableEntityMetadata.Register<TimeRecord>();
 TableEntityMetadata.Register<Document>();
-TableEntityMetadata.Register<JsonDocument>();
+TableEntityMetadata.Register<JsonSplitDocument>();
 TableEntityMetadata.Register<Contact>();
 TableEntityMetadata.Register<Entity>();
 TableEntityMetadata.RegisterFilterOperators<decimal>();
@@ -131,14 +132,14 @@ static async Task SplitAndOffloadAsync()
     Check((await offloadStore.OneAsync("documents|offload"))?.Body == body, "offloaded value round-trips");
 
     var jsonBody = Enumerable.Range(0, 20_000).Select(i => $"item-{i:D5}").ToList();
-    var jsonStore = new InMemoryStorage<JsonDocument>();
-    await jsonStore.CreateAsync(new JsonDocument { Id = "documents|json-split", Values = jsonBody });
+    var jsonStore = new InMemoryStorage<JsonSplitDocument>();
+    await jsonStore.CreateAsync(new JsonSplitDocument { Id = "documents|json-split", Values = jsonBody });
     var jsonBack = await jsonStore.OneAsync("documents|json-split");
     Check(jsonBack?.Values.SequenceEqual(jsonBody) == true, "split JSON value round-trips through the context");
 
     try
     {
-        await jsonStore.CreateAsync(new JsonDocument
+        await jsonStore.CreateAsync(new JsonSplitDocument
         {
             Id = "documents|ill-formed",
             Values = [new string('\uD800', 1)],
@@ -285,75 +286,4 @@ static async Task UnregisteredTypeFailsFastAsync()
     static bool HasRegistrationMessage(Exception exception) =>
         exception.Message.Contains("Register")
         || (exception.InnerException is { } inner && HasRegistrationMessage(inner));
-}
-
-[JsonSourceGenerationOptions(
-    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    PropertyNameCaseInsensitive = true,
-    UseStringEnumConverter = true,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(string))]
-[JsonSerializable(typeof(List<string>))]
-[JsonSerializable(typeof(List<Language>))]
-[JsonSerializable(typeof(Dictionary<string, string>))]
-[JsonSerializable(typeof(Address))]
-[JsonSerializable(typeof(Contact))]
-internal sealed partial class AotJsonContext : JsonSerializerContext;
-
-public enum Language { English, Ukrainian, German }
-
-public enum Proficiency { Beginner, Advanced }
-
-public sealed class Address
-{
-    public string City { get; set; } = string.Empty;
-    public string Zip { get; set; } = string.Empty;
-}
-
-public sealed class StudentModel : Entity
-{
-    public string Name { get; set; } = string.Empty;
-    public Language Language { get; set; }
-    public Proficiency Proficiency { get; set; }
-    public decimal Balance { get; set; }
-    public int Rank { get; set; }
-    public bool Blocked { get; set; }
-    public Address Home { get; set; } = new();
-    public List<string> Tags { get; set; } = [];
-    public List<Language> Languages { get; set; } = [];
-    public Dictionary<string, string> Attributes { get; set; } = [];
-    public Contact? Contact { get; set; }
-}
-
-public sealed record Contact(string FullName, int Age);
-
-public sealed class PaymentModel : Entity
-{
-    public string Student { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public DateTime? Date { get; set; }
-}
-
-public sealed class TimeRecord : Entity
-{
-    public DateTimeOffset Date { get; set; }
-    public int DurationMinutes { get; set; }
-    public decimal HourlyPrice { get; set; }
-}
-
-public sealed class Document : Entity
-{
-    [TableValueSplit(SplitEncoding.Text)]
-    public string Body { get; set; } = string.Empty;
-}
-
-public sealed class JsonDocument : Entity
-{
-    [TableValueSplit(SplitEncoding.Text)]
-    public List<string> Values { get; set; } = [];
-}
-
-public sealed class Unregistered : Entity
-{
-    public string Value { get; set; } = string.Empty;
 }

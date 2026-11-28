@@ -1,6 +1,7 @@
 using System.Globalization;
 using Unified.Data.Tables;
 using Unified.Data.Tables.Sqlite;
+using Unified.Data.Tables.Sqlite.TestHelper;
 
 // The other process of the SQLite multi-process tests (see SqliteMultiProcessTests). Every command opens
 // the database file it is given as a second, independent process would: its own account, no read cache
@@ -86,20 +87,4 @@ switch (args[0])
     default:
         Console.Error.WriteLine($"Unknown command '{args[0]}'.");
         return 2;
-}
-
-/// <summary>The counter row both processes increment.</summary>
-public sealed class HelperCounter : Entity
-{
-    public long Value { get; set; }
-
-    public string? Note { get; set; }
-}
-
-/// <summary>One row of an all-or-nothing batch of the append loop.</summary>
-public sealed class HelperBatchRow : Entity
-{
-    public int Batch { get; set; }
-
-    public string? Payload { get; set; }
 }
